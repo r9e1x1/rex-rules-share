@@ -1,0 +1,5 @@
+{
+  "name": "calm",
+  "version": "0.1.0",
+  "description": "Calm: hides tool-call rows, tool results and folded tool groups in the transcript so only prompts and answers show. Toggle with /calm. Does nothing unless CLAUDE_CODE_ENABLE_FUNCTION_HOOKS=1. Presentation only: nothing is removed from the transcript, model context or session file."
+}

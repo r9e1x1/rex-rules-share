@@ -1,0 +1,4 @@
+{
+  "description": "Calm hooks module. Activates only when CLAUDE_CODE_ENABLE_FUNCTION_HOOKS=1.",
+  "modules": ["./register.ts"]
+}

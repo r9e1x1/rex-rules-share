@@ -1,0 +1,3 @@
+interface:
+  display_name: "Checkpoint"
+  short_description: "Verify against live systems, then write down where things stand"
