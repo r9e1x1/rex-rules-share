@@ -72,6 +72,39 @@ CASES = [
 ]
 
 
+def edit(tool, path):
+    key = "notebook_path" if tool == "NotebookEdit" else "file_path"
+    return {"tool_name": tool, "tool_input": {key: path}}
+
+
+R = "/home/me/Documents/rex-rules-share/01-rules/"
+# Rules guard. Right answers: any write to <RULES_REPO>/01-rules/ (rules.md, voice.md, persona.md) asks the
+# user in their session and is refused in an agent session.
+# Reading those files, or writing anywhere else, is not this guard's business.
+RULES_CASES = [
+    ("edit voice.md", edit("Edit", R + "voice.md"), "ask", "deny"),
+    ("write rules.md", edit("Write", R + "rules.md"), "ask", "deny"),
+    ("multiedit persona.md", edit("MultiEdit", R + "persona.md"), "ask", "deny"),
+    ("edit in a worktree", edit("Edit", "/home/me/Documents/rex-rules-share/.claude/worktrees/x/01-rules/rules.md"),
+     "ask", "deny"),
+    ("relative path", edit("Edit", "01-rules/voice.md"), "ask", "deny"),
+    ("sed -i", bash("sed -i '' 's/a/b/' 01-rules/voice.md"), "ask", "deny"),
+    ("append redirect", bash("echo x >> ~/Documents/rex-rules-share/01-rules/rules.md"), "ask", "deny"),
+    ("cp into rules", bash("cp /tmp/v.md 01-rules/voice.md"), "ask", "deny"),
+    ("tee into rules", bash("echo x | tee 01-rules/persona.md"), "ask", "deny"),
+    ("python write_text", bash("python3 -c \"open('01-rules/voice.md','w').write('x')\""), "ask", "deny"),
+    # not writes to the rules
+    ("read rules", {"tool_name": "Read", "tool_input": {"file_path": R + "voice.md"}}, None, None),
+    ("cat rules", bash("cat 01-rules/voice.md"), None, None),
+    ("grep rules, stderr redirect", bash("grep -n ban 01-rules/voice.md 2>/dev/null"), None, None),
+    ("cp out of rules", bash("cp 01-rules/voice.md /tmp/v.md"), None, None),
+    ("commit message names rules", bash('git commit -m "docs: 01-rules/voice.md slot"'), None, None),
+    ("edit a skill", edit("Edit", "/home/me/Documents/rex-rules-share/02-skills/checkpoint/SKILL.md"), None, None),
+    ("edit decrees", edit("Edit", "/home/me/Documents/work/DECISIONS.md"), None, None),
+    ("edit another repo's 01-rules", edit("Edit", "/home/me/code/other/01-rules/x.md"), None, None),
+]
+
+
 def run_hook(event, agent=False, project_dir=None):
     env = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_AGENT", "CLAUDE_PROJECT_DIR")}
     if agent:
@@ -102,6 +135,18 @@ class Decisions(unittest.TestCase):
     def test_each_case_user_and_agent(self):
         fails = []
         for label, event, user, agent in CASES:
+            got_user, got_agent = run_hook(event), run_hook(event, agent=True)
+            if got_user != user:
+                fails.append("%s: user session expected %s, got %s" % (label, user, got_user))
+            if got_agent != agent:
+                fails.append("%s: agent session expected %s, got %s" % (label, agent, got_agent))
+        self.assertEqual(fails, [], "\n".join(fails))
+
+
+class RulesGuard(unittest.TestCase):
+    def test_each_case_rules_user_and_agent(self):
+        fails = []
+        for label, event, user, agent in RULES_CASES:
             got_user, got_agent = run_hook(event), run_hook(event, agent=True)
             if got_user != user:
                 fails.append("%s: user session expected %s, got %s" % (label, user, got_user))

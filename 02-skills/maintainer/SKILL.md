@@ -117,7 +117,8 @@ or rejected. Never read whole workflows in triage. Nothing found → stop with n
 - A post that is half bug, half feature: fix the bug part; the feature part is a 💬 row.
 - Work a bug only if it cost a lead, a meeting or the user's hours in 30 days, or moves a success number;
   otherwise a 💡 row. A how-to post is not a bug. One cause → one card, one root fix. No workarounds.
-- The user approves every send to a lead or outside partner. You publish only as step 10 allows.
+- You publish an `internal` or `hubspot-field` fix yourself (step 10). A `lead-facing` fix, and every send to a
+  lead or outside partner, waits for the user's approval comment. A build's `JOB.md` may be stricter.
 - HubSpot writes need no approval: at most 10 records a session; log record id, field, old and new value first;
   never a property that starts a HubSpot workflow; never overwrite a non-empty field (`JOB.md` "Never").
 - Decide only what a ruling or an expected-results row answers, and cite it.
@@ -141,8 +142,8 @@ or rejected. Never read whole workflows in triage. Nothing found → stop with n
 | `MAINT-LOG.md`, 💬 rows in `QUESTIONS.md`, rows in `TASKS.md` | `main` |
 | the test and the fixed code | branch `maint/<build>-<task id>`, draft PR; merged when the fix is published |
 
-If you have no permission to push those three files to `main`, leave the log uncommitted and tell the user; their
-next checkpoint commits it.
+Commit the three files on the latest `main` with no branch name and push `HEAD:main`. A refused push is not
+retried: say so in the summary, and the user's next checkpoint commits the log.
 
 ## `MAINT-LOG.md` entry
 
@@ -174,10 +175,10 @@ One card per finding. Plain short sentences. Cost first.
 7. Blast radius: the safety fact and each risk (step 8).
 8. The live version id the copy came from.
 9. The PR link.
-10. What the user must do: approve, comment or reject; then merge and publish.
+10. What the user must do. `lead-facing`: comment "approve" or "reject: <reason>"; you publish on approve
+    (step 10). `internal` or `hubspot-field`: nothing; the card shows it published and the revert line.
 
-The card is a plain Slack DM to the user, who replies in its thread. If a review page exists, the card is a
-claude.ai artifact page linked in the DM instead.
+The card is a claude.ai artifact page, linked in a Slack DM to the user.
 
 ## Limits
 

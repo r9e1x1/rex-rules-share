@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Delete guard: PreToolUse hook for Bash and connector (mcp__) tool calls. Rule 10: Claude never deletes.
 
-Master copy (hook H5). Runs from ~/.claude/settings.json in every session. A project may keep its own copy at
+Master copy. Runs from ~/.claude/settings.json in every session. A project may keep its own copy at
 .claude/rules-copy/hooks/delete-guard.py and load it from its own .claude/hooks/agent-guard.py, which calls
 decide(). Inside such a project this hook prints nothing, so the user gets one prompt, not two. If that project's
 copy is missing, this hook checks the call itself.
@@ -12,9 +12,12 @@ copy is missing, this hook checks the call itself.
 | connector tools named delete/archive/trash/remove/merge/...      | asks           | refused                        |
 | SQL DELETE FROM / DROP / TRUNCATE                                 | asks           | refused                        |
 | SQL UPDATE with no WHERE (rewrites every row)                    | allowed        | refused                        |
+| a write to <RULES_REPO>/01-rules/ (Edit, Write, sed -i, >, >>,   | asks           | refused                        |
+|   tee, cp/mv into it, Python open/write_text)                    |                |                                |
 
-Prints nothing when the call is allowed, so normal permission rules still apply.
-Test: python3 hooks/tests/test_delete_guard.py. Python 3.9 compatible, stdlib only.
+Runs on Bash, mcp__ and the file tools (Edit, Write, MultiEdit, NotebookEdit): the settings.json matcher must name
+all of them. Prints nothing when the call is allowed, so normal permission rules still apply.
+Test: python3 05-hooks/tests/test_delete_guard.py. Python 3.9 compatible, stdlib only.
 """
 import json
 import os
@@ -43,6 +46,50 @@ SHELL_DELETE = [
 QUOTED = re.compile(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"")
 RUNS_QUOTED = re.compile(r"(\b(?:ba|z)?sh\s+(?:-\w+\s+)*-\w*c\w*|\beval|\bssh\s+(?:-\S+\s+)*\S+)\s*$")
 GIT_PUSH = re.compile(r"\bgit\s+(?:-C\s+\S+\s+)?push\b([^;&|\n]*)")
+
+# Rules guard: the folder that holds rules.md, voice.md and persona.md. Set RULES_REPO to the folder name of your
+# clone. A relative path counts when the call's cwd is unknown or inside that folder, because Claude may be standing
+# in the repo.
+RULES_REPO = "rex-rules-share"
+RULES_ABS = re.compile(re.escape(RULES_REPO) + r"(?:/\.claude/worktrees/[^/]+)?/01-rules/")
+RULES_REL = re.compile(r"(?:^|[\s'\"=(])(?:\./)?01-rules/")
+RULES_WRITE = [
+    re.compile(r"\bsed\s+(?:-\S+\s+)*-i\b[^;&|]*01-rules/"),
+    re.compile(r"\bperl\s+-\S*i[^;&|]*01-rules/"),
+    re.compile(r">>?\s*['\"]?[^\s;&|'\"]*01-rules/"),
+    re.compile(r"\btee\b[^;&|]*01-rules/"),
+    re.compile(r"\b(?:cp|mv|rsync|install)\b[^;&|]*\s['\"]?[^\s;&|'\"]*01-rules/[^\s;&|'\"]*['\"]?\s*(?:$|[;&|])"),
+    re.compile(r"open\([^)]*01-rules/[^)]*,\s*['\"][wa]"),
+    re.compile(r"01-rules/[^\s;&|)]*['\"]?\)?\.write_(?:text|bytes)\("),
+]
+RULES_REASON = "Rules guard: this changes your rules in %s/01-rules/. You approve each change." % RULES_REPO
+FILE_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
+
+
+def rules_path(path, cwd):
+    if RULES_ABS.search(path):
+        return True
+    if not path.startswith("/") and not path.startswith("~") and RULES_REL.search(" " + path):
+        return not cwd or RULES_REPO in cwd
+    return False
+
+
+def check_rules(event, agent):
+    """Return (decision, reason) when the call writes to the rules folder, else None."""
+    tool = event.get("tool_name", "")
+    tool_input = event.get("tool_input") or {}
+    cwd = str(event.get("cwd", ""))
+    if tool in FILE_TOOLS:
+        path = str(tool_input.get("file_path") or tool_input.get("notebook_path") or "")
+        if rules_path(path, cwd):
+            return ("deny" if agent else "ask"), RULES_REASON
+    elif tool == "Bash":
+        cmd = str(tool_input.get("command", ""))
+        if "01-rules/" in cmd and (RULES_ABS.search(cmd) or not cwd or RULES_REPO in cwd):
+            if any(pat.search(cmd) for pat in RULES_WRITE):
+                return ("deny" if agent else "ask"), RULES_REASON
+    return None
+
 
 # A project that runs this check itself, from its own copy (its agent-guard.py loads the copy)
 PROJECT_GUARD = os.path.join(".claude", "hooks", "agent-guard.py")
@@ -93,6 +140,9 @@ def check_tool(action, tool_input, agent):
 
 
 def decide(event, agent):
+    rules = check_rules(event, agent)
+    if rules:
+        return rules
     tool = event.get("tool_name", "")
     tool_input = event.get("tool_input") or {}
     if tool == "Bash":
