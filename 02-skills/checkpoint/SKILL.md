@@ -499,6 +499,43 @@ For each row the user ruled on, or that this session's evidence resolved:
 - Clear stale in-flight stamps. Any `🔨 in flight` older than a day with no agent behind it gets unstamped.
   Report it under "Needs you".
 
+### Then route rulings about how Claude works
+
+A ruling about how Claude writes or works with the user also goes into their rules, or the next session breaks
+it again. A ruling about a project, a system or a record is not one: it stays in the rulings file only.
+
+- **The rules folder** is the profile's Rules folder row: the `01-rules/` folder of the user's rules clone. No
+  row → skip, and write `rules route: no rules folder` in `Verified`.
+- **Pick one row** of the table below. No row fits → no edit; a 💬 row asks the user which section.
+- **Edit one line.** A section with a blank slot (`___`) → fill the blank. Otherwise rewrite the bullet that
+  covers the same point (rule 7, replace, don't append), or add one bullet in the section's own style. The line
+  ends with its source: `(<who ruled>, <date>, <ruling id>)`. Never rewrite a whole section.
+- **The rules guard asks the user before the edit** (`05-hooks/delete-guard.py`). Refused (an agent run) or the
+  user says no → a 💬 row with the exact line, the file and the section. No other way in.
+- The edit is in the rules clone, not this workspace. Step 9 names it under "Needs you": commit it there.
+- `Verified`: `rules route: N routed · N to 💬`.
+
+<!-- rules-routes -->
+| Ruling about | File | Section |
+|---|---|---|
+| Pushback, agreement, banned phrases | `rules.md` | `1. Default skeptical` |
+| Certainty tags | `rules.md` | `2. Tag every factual claim` |
+| How technical things are explained to the user | `rules.md` | `3. Code vs business` |
+| Plans before work | `rules.md` | `4. Plan first` |
+| Wording, length or structure of chat answers | `rules.md` | `6. Write plainly` |
+| Deletes | `rules.md` | `10. Never delete` |
+| Tests | `rules.md` | `14. Test first` |
+| How decisions are put to the user | `rules.md` | `15. Decisions the user must make` |
+| Page changes and screenshots | `rules.md` | `16. Show page changes` |
+| The user's edits to long drafts | `voice.md` | `2. Rules from your own edits` |
+| Slack messages in the user's voice | `voice.md` | `3. Patterns from your own typing` |
+| Public posts: openings, endings, layout, shortcuts | `voice.md` | `4. Public posts` |
+| Something a generic draft does and the user never does | `voice.md` | `5. A generic AI draft does these` |
+| Their role, title or scope | `persona.md` | `Role at work` |
+| Tone toward the team; what they claim as theirs | `persona.md` | `How you write to your team` |
+| How they want to work with Claude: reviews, plans, artifacts | `persona.md` | `How you like to work with Claude` |
+<!-- /rules-routes -->
+
 ---
 
 ## Step 9 — show the diff, then ship
